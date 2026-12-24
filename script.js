@@ -1,68 +1,88 @@
-const button = document.querySelector('.menu-toggle');
-const navigation = document.querySelector('#hoofdnavigatie');
+// sven. — tuingereedschap
+// Vul hier het e-mailadres in waar berichten uit het contactformulier naartoe moeten.
+const CONTACT_EMAIL = '[E-MAIL]';
 
-button.addEventListener('click', () => {
-  const isOpen = button.getAttribute('aria-expanded') === 'true';
-  button.setAttribute('aria-expanded', String(!isOpen));
-  navigation.classList.toggle('open', !isOpen);
-});
+// Header: donkere achtergrond na scrollen, en het mobiele menu
+const header = document.querySelector('header');
+const menuButton = header.querySelector('button[aria-controls="mobiel-menu"]');
+const mobileMenu = document.querySelector('#mobiel-menu');
+const solid = ['bg-ink-deep/92', 'backdrop-blur-md'];
 
-navigation.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
-  button.setAttribute('aria-expanded', 'false');
-  navigation.classList.remove('open');
-}));
+function updateHeader() {
+  const on = window.scrollY > 40 || !mobileMenu.hidden;
+  header.classList.toggle('bg-transparent', !on);
+  solid.forEach((name) => header.classList.toggle(name, on));
+}
 
+function setMenu(open) {
+  mobileMenu.hidden = !open;
+  menuButton.setAttribute('aria-expanded', String(open));
+  menuButton.setAttribute('aria-label', open ? 'Menu sluiten' : 'Menu openen');
+  updateHeader();
+}
+
+menuButton.addEventListener('click', () => setMenu(mobileMenu.hidden));
+mobileMenu.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setMenu(false)));
+window.addEventListener('scroll', updateHeader, { passive: true });
+updateHeader();
+
+// Rustig infaden van onderdelen tijdens het scrollen
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-if (!reduceMotion && window.gsap && window.ScrollTrigger) {
-  gsap.registerPlugin(ScrollTrigger);
-  gsap.set('.hero-line', { yPercent: 110, opacity: 0 });
-  gsap.set('.hero .eyebrow, .hero .intro, .hero .button', { y: 18, opacity: 0 });
-  gsap.timeline({ defaults: { ease: 'power3.out' } })
-    .to('.hero .eyebrow', { y: 0, opacity: 1, duration: .5 })
-    .to('.hero-line', { yPercent: 0, opacity: 1, duration: .9, stagger: .13 }, '-=.15')
-    .to('.hero .intro, .hero .button', { y: 0, opacity: 1, duration: .6, stagger: .1 }, '-=.35');
-
-  ScrollTrigger.matchMedia({
-    '(min-width: 700px)': () => {
-      gsap.to('.material-visual', { yPercent: -6, ease: 'none', scrollTrigger: { trigger: '.material-story', start: 'top bottom', end: 'bottom top', scrub: true } });
-      ScrollTrigger.create({ trigger: '.material-story', start: 'top top', end: 'bottom bottom', pin: '.material-visual', pinSpacing: false });
-    }
-  });
-
-  gsap.from('.feature', { y: 28, opacity: 0, stagger: .18, duration: .65, ease: 'power2.out', scrollTrigger: { trigger: '.feature-list', start: 'top 76%' } });
-  gsap.from('.product-card', { y: 42, opacity: 0, stagger: .14, duration: .75, ease: 'power2.out', scrollTrigger: { trigger: '.product-grid', start: 'top 82%' } });
-  gsap.to('.bundle-art', { yPercent: -7, ease: 'none', scrollTrigger: { trigger: '.bundle', start: 'top bottom', end: 'bottom top', scrub: true } });
-
-  gsap.from('.section-heading > *', {
-    y: 26, opacity: 0, duration: .72, stagger: .12, ease: 'power3.out',
-    scrollTrigger: { trigger: '.section-heading', start: 'top 78%' }
-  });
-
-  gsap.from('.material-copy > .eyebrow, .material-copy > h2', {
-    y: 26, opacity: 0, duration: .72, stagger: .12, ease: 'power3.out',
-    scrollTrigger: { trigger: '.material-copy', start: 'top 75%' }
-  });
-
-  gsap.from('.bundle > div:first-child > *', {
-    x: -30, opacity: 0, duration: .72, stagger: .1, ease: 'power3.out',
-    scrollTrigger: { trigger: '.bundle', start: 'top 72%' }
-  });
-
-  gsap.from('.why > .eyebrow, .why > h2, .why-grid article', {
-    y: 34, opacity: 0, duration: .7, stagger: .14, ease: 'power3.out',
-    scrollTrigger: { trigger: '.why', start: 'top 72%' }
-  });
-
-  ['.about', '.contact', 'footer'].forEach((section) => {
-    gsap.from(`${section} > *`, {
-      y: 26, opacity: 0, duration: .7, stagger: .13, ease: 'power3.out',
-      scrollTrigger: { trigger: section, start: 'top 80%' }
+if (!reduceMotion && 'IntersectionObserver' in window) {
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      entry.target.dataset.reveal = 'shown';
+      observer.unobserve(entry.target);
     });
-  });
+  }, { rootMargin: '0px 0px -12% 0px' });
 
-  gsap.to('.product-image span', {
-    y: -16, ease: 'none', stagger: .1,
-    scrollTrigger: { trigger: '.product-grid', start: 'top bottom', end: 'bottom top', scrub: true }
+  document.querySelectorAll('.reveal').forEach((element) => {
+    if (element.getBoundingClientRect().top < window.innerHeight * 0.9) return;
+    element.dataset.reveal = 'hidden';
+    observer.observe(element);
   });
 }
+
+// Contactformulier: particulier of zakelijk
+const form = document.querySelector('#contact form');
+const companyField = form.querySelector('[data-company]');
+const messageField = form.querySelector('textarea[name="message"]');
+const radios = form.querySelectorAll('input[name="customerType"]');
+
+function setCustomerType(type) {
+  radios.forEach((radio) => {
+    const active = radio.value === type;
+    radio.checked = active;
+    const label = radio.closest('label');
+    ['bg-cream', 'text-ink'].forEach((name) => label.classList.toggle(name, active));
+    ['text-cream/70', 'hover:text-cream'].forEach((name) => label.classList.toggle(name, !active));
+  });
+  companyField.hidden = type !== 'zakelijk';
+  messageField.placeholder = type === 'zakelijk'
+    ? 'Vertel kort waar je naar op zoek bent'
+    : 'Een vraag, of laat weten welke set je aanspreekt';
+}
+
+radios.forEach((radio) => radio.addEventListener('change', () => setCustomerType(radio.value)));
+document.querySelectorAll('#zakelijk a[href="#contact"]').forEach((link) => link.addEventListener('click', () => setCustomerType('zakelijk')));
+document.querySelectorAll('#collectie a[href="#contact"]').forEach((link) => link.addEventListener('click', () => setCustomerType('particulier')));
+
+// Versturen: opent het e-mailprogramma van de bezoeker met het bericht ingevuld.
+// Deze losse versie heeft geen server, dus berichten worden niet opgeslagen.
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const data = new FormData(form);
+  if (data.get('website')) return; // ingevuld door een bot
+  const zakelijk = data.get('customerType') === 'zakelijk';
+  const lines = [
+    `Type: ${zakelijk ? 'Zakelijk' : 'Particulier'}`,
+    `Naam: ${data.get('name')}`,
+    `E-mail: ${data.get('email')}`,
+    zakelijk && data.get('company') ? `Bedrijf: ${data.get('company')}` : null,
+    '',
+    data.get('message') || '',
+  ].filter((line) => line !== null);
+  const subject = `Bericht via de website (${zakelijk ? 'zakelijk' : 'particulier'})`;
+  window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
+});
